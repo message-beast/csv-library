@@ -1,0 +1,6 @@
+test.c
+test
+main
+main.c
+*.o
+*.csv
