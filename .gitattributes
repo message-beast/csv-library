@@ -1,3 +1,4 @@
 *.s linguist-language=Assembly
 Makefile linguist-documentation
-*.h linguist-language=C
+*.md linguist-language=Assembly
+.gitattributes linguist-documentation
