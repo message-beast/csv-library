@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "types.h"
+#include "mm.h"
 
 
 
@@ -85,7 +86,7 @@ static inline __attribute__((always_inline, hot, aligned(64), const, reproducibl
 
 static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero(1, 2), flatten)) Data* getData(char* buffer, int length) {
     enum Data_Type data_type = getDataType(buffer, length);
-    Data* data = malloc(sizeof(Data));
+    Data* data = allocateSingleSlot(sizeof(Data));
     if (__builtin_expect(data == NULL, 0)) return NULL;
     data->data_type = data_type;
     data->is_null = (length & 0xffffffff) == 0;
@@ -103,7 +104,7 @@ static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero
 }
 
 static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero(1, 2), flatten)) Data* ExtractData(const char* buffer, int length, enum Data_Type type) {
-    Data* data = malloc(sizeof(Data));
+    Data* data = allocateSingleSlot(sizeof(Data));
     if (__builtin_expect(data == NULL, 0)) {
         perror("failed to allocate memory for data!\n");
         panic(-1);
@@ -312,7 +313,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
 
 static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* getFormatedData(char* buffer, int length, _Bool standardCsv) {
     enum Data_Type data_type = getDataType(buffer, length);
-    Data* data = malloc(sizeof(Data));
+    Data* data = allocateSingleSlot(sizeof(Data));
     if (__builtin_expect(data == NULL, 0)) return NULL;
     data->data_type = data_type;
     data->is_null = (length & 0xffffffff) == 0;
@@ -331,7 +332,7 @@ static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* ge
 }
 
 static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* ExtractFormatedData(char* buffer, int length, enum Data_Type type, _Bool standardCsv) {
-    Data* data = malloc(sizeof(Data));
+    Data* data = allocateSingleSlot(sizeof(Data));
     if (__builtin_expect(data == NULL, 0)) {
         perror("failed to allocate memory for data!\n");
         panic(-1);
@@ -464,7 +465,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         df->headers[numberOfHeaders++] = headerCopy;
                         lastIndex = i + 2;
                         df->numberOfHeaders = numberOfHeaders;
-                        singleRow = malloc(sizeof(Data*) * numberOfHeaders);
+                        singleRow = allocateRowPack(sizeof(Data*) * numberOfHeaders);
                         if (__builtin_expect(singleRow == NULL, 0)) {
                             perror("failed to allocate memory for single row");
                             goto cleanupAndPanic;
@@ -524,7 +525,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         df->data_types = data_types;
                         foundHeaders ^= foundHeaders;
                         foundDelimeter ^= foundDelimeter;
-                        singleRow = malloc(sizeof(Data*) * df->numberOfHeaders);
+                        singleRow = allocateRowPack(sizeof(Data*) * df->numberOfHeaders);
                         if (__builtin_expect(singleRow == NULL, 0)) {
                             perror("failed to allocate another memory for another row!\n");
                             goto cleanupAndPanic;
@@ -580,7 +581,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             df->capacityOfRows = newSize;
                         }
                         df->rows[rowCount++] = singleRow;
-                        singleRow = malloc(sizeof(Data*) * df->numberOfHeaders);
+                        singleRow = allocateRowPack(sizeof(Data*) * df->numberOfHeaders);
                         if (__builtin_expect(singleRow == NULL, 0)) {
                             perror("failed to allocate memory for another row!\n");
                             goto cleanupAndPanic;
@@ -648,7 +649,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 df->headers[numberOfHeaders++] = header;
                                 lastIndex = i + 1;
                                 df->numberOfHeaders = numberOfHeaders;
-                                singleRow = malloc(numberOfHeaders * sizeof(Data*));
+                                singleRow = allocateRowPack(numberOfHeaders * sizeof(Data*));
                                 if (__builtin_expect(singleRow == NULL, 0)) {
                                     perror("failed to allocate memory for single row");
                                     goto cleanupAndPanic;
@@ -714,7 +715,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 lastIndex = i + 2;
                                 ++i;
                                 df->numberOfHeaders = numberOfHeaders;
-                                singleRow = malloc(sizeof(Data*) * numberOfHeaders);
+                                singleRow = allocateRowPack(sizeof(Data*) * numberOfHeaders);
                                 if (__builtin_expect(singleRow == NULL, 0)) {
                                     perror("failed to allocate memory for single row");
                                     goto cleanupAndPanic;
@@ -786,7 +787,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 data_types[j] = singleRow[j]->data_type;
                             }
                             df->data_types = data_types;
-                            singleRow = calloc(df->numberOfHeaders, sizeof(Data*));
+                            singleRow = allocateRowPack(df->numberOfHeaders * sizeof(Data*));
                             if (__builtin_expect(singleRow == NULL, 0)) {
                                 perror("failed to allocate memory for new row!\n");
                             }
@@ -848,7 +849,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             df->data_types = data_types;
                             foundHeaders ^= foundHeaders;
                             foundQuote ^= foundQuote;
-                            singleRow = malloc(sizeof(Data*) * df->numberOfHeaders);
+                            singleRow = allocateRowPack(sizeof(Data*) * df->numberOfHeaders);
                             if (__builtin_expect(singleRow == NULL, 0)) {
                                 perror("failed to allocate another memory for another row!\n");
                                 goto cleanupAndPanic;
@@ -879,7 +880,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 char* valueBuffer = giveString(data, lastIndex, i);
                                 Data* value = ExtractData(valueBuffer, i - lastIndex, df->data_types[foundHeaders]);
                                 free(valueBuffer);
-                                if (__builtin_expect(data == NULL, 0)) {
+                                if (__builtin_expect(value == NULL, 0)) {
                                     perror("malloc failed for data!\n");
                                     goto cleanupAndPanic;
                                 }
@@ -923,9 +924,10 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 }
 
                                 df->rows[rowCount++] = singleRow;
-                                singleRow = malloc(df->numberOfHeaders * sizeof(Data*));
+                                singleRow = allocateRowPack(df->numberOfHeaders * sizeof(Data*));
                                 if (__builtin_expect(singleRow == NULL, 0)) {
                                     perror("failed to allocate memory for new row!\n");
+                                    goto cleanupAndPanic;
                                 }
                                 foundHeaders ^= foundHeaders;
                                 default_state = FIND_START;
@@ -980,7 +982,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                     df->capacityOfRows = newSize;
                                 }
                                 df->rows[rowCount++] = singleRow;
-                                singleRow = malloc(sizeof(Data*) * df->numberOfHeaders);
+                                singleRow = allocateRowPack(sizeof(Data*) * df->numberOfHeaders);
                                 if (__builtin_expect(singleRow == NULL, 0)) {
                                     perror("failed to allocate memory for another row!\n");
                                     goto cleanupAndPanic;
@@ -997,11 +999,9 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
         }
         goto healthy_exit;
     healthy_exit:
-        free(singleRow);
         df->numberOfRows = rowCount;
         munmap((void*)data, fileSize);
         close(fd);
-        singleRow = NULL;
         return df;
     cleanupAndPanic:
         freeDf(&df);

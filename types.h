@@ -1,7 +1,7 @@
 #pragma once
 #include <stdio.h>
 enum Data_Type {
-     FLOATING_TYPE = 1, 
+     FLOATING_TYPE = 1,
      STRING_TYPE = 2
 };
 
@@ -12,7 +12,7 @@ typedef struct Data {
     } value;
     enum Data_Type data_type;
     __uint8_t is_null;
-} Data;
+} __attribute__((packed)) Data;
 
 typedef struct {
     char esc_chr[3];

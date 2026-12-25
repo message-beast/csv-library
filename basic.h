@@ -1,8 +1,8 @@
 #pragma once
 #include "types.h"
 #include <stdio.h>
-#define INITIAL_CAPACITY_OF_HEADERS 10
-#define __INITIAL_CAPACITY_OF_ROWS 14000
+#define INITIAL_CAPACITY_OF_HEADERS 5
+#define __INITIAL_CAPACITY_OF_ROWS 12000
 #define BOOLEAN(number) (number & 0xff) != 0
 
 

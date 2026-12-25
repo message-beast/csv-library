@@ -1,0 +1,137 @@
+#include "basic.h"
+#include "types.h"
+#include <stdlib.h>
+#include "utils.h"
+typedef struct Memory {
+    void* memory;
+    long start;
+    long capacity;
+    struct Memory* next;
+} __attribute__((packed, designated_init)) Memory;
+
+__attribute__((section(".data"), aligned(64))) Memory* rowPack = NULL;
+__attribute__((section(".data"), aligned(64))) Memory* singleSlot = NULL;
+
+static inline __attribute__((always_inline)) void initializeRowPack() {
+    Memory* m = malloc(sizeof(Memory));
+    if (__builtin_expect(m == NULL, 0)) {
+        perror("failed to allocate space for memory bumper!\n");
+        panic(-1);
+    }
+    rowPack = m;
+    Data** __mem = malloc(sizeof(Data*) * __INITIAL_CAPACITY_OF_ROWS);
+    if (__builtin_expect(__mem == NULL, 0)) {
+        perror("failed to allocate the bump arena for row pack!\n");
+        panic(-1);
+    }
+    rowPack->memory = __mem;
+    rowPack->capacity = __INITIAL_CAPACITY_OF_ROWS;
+    rowPack->start = 0;
+    rowPack->next = 0;
+}
+
+
+static inline __attribute__((always_inline)) void initializeSingleSlot() {
+    Memory* m = malloc(sizeof(Memory));
+    if (__builtin_expect(m == NULL, 0)) {
+        perror("failed to allocate space for memory bumper!\n");
+        panic(-1);
+    }
+    singleSlot = m;
+    int size = (__INITIAL_CAPACITY_OF_ROWS * INITIAL_CAPACITY_OF_HEADERS);
+    Data* __mem = malloc(sizeof(Data) * size);
+    if (__builtin_expect(__mem == NULL, 0)) {
+        perror("failed to allocate arena for single slots!\n");
+        panic(-1);
+    }
+    singleSlot->memory = __mem;
+    singleSlot->capacity = size;
+    singleSlot->start = 0;
+    singleSlot->next = NULL;
+}
+
+__attribute__((constructor, no_reorder)) void initalizeMemory() {
+    initializeRowPack();
+    initializeSingleSlot();
+}
+
+
+static inline __attribute__((always_inline)) void freeArena(Memory** __m) {
+    Memory* m = *(__m);
+    while (m != NULL) {
+        Memory* next = m->next;
+        free(m->memory);
+        free(m);
+        m = next;
+    }
+    m = NULL;
+}
+
+__attribute__((hot, aligned(64), warn_unused_result)) void* allocateRowPack(long size) {
+    if (__builtin_expect((size & 0xffffffffffffffff) == 0, 0)) return NULL;
+    if (__builtin_expect((rowPack->capacity - rowPack->start) < size, 0)) {
+        Memory* newRowPack = malloc(sizeof(Memory));
+        if (__builtin_expect(newRowPack == NULL, 0)) {
+            perror("failed to allocate memory for another rowpack bump!\n");
+            panic(-1);
+        }
+        long newSize = rowPack->capacity;
+        Data** newBump = malloc(sizeof(Data*) * newSize);
+        if (__builtin_expect(newBump == NULL, 0)) {
+            perror("failed to allocate memory for another slot bump!\n");
+            freeArena(&rowPack);
+            panic(-1);
+        }
+        Memory* before = rowPack;
+        rowPack = newRowPack;
+        rowPack->next = before;
+        rowPack->capacity = newSize;
+        rowPack->memory = newBump;
+        void* req_mem = rowPack->memory;
+        rowPack->start = size;
+        return req_mem;
+    }
+    void* req_memory = rowPack->memory + rowPack->start;
+    rowPack->start += size;
+    return req_memory;
+}
+
+
+
+
+
+__attribute__((hot, aligned(64), warn_unused_result)) void* allocateSingleSlot(long size) {
+    if (__builtin_expect((size & 0xffffffffffffffff) == 0, 0)) return NULL;
+    if(__builtin_expect((singleSlot->capacity - singleSlot->start) < size, 0)) {
+        Memory* newSingleSlot = malloc(sizeof(Memory));
+        if (__builtin_expect(newSingleSlot == NULL, 0)) {
+            perror("failed to allocate memory for another singleSlot bump!\n");
+            panic(-1);
+        }
+        long newSize = singleSlot->capacity;
+        Data** newBump = malloc(sizeof(Data) * newSize);
+        if (__builtin_expect(newBump == NULL, 0)) {
+            perror("failed to allocate memory for another slot bump!\n");
+            freeArena(&singleSlot);
+            panic(-1);
+        }
+        Memory* before = singleSlot;
+        singleSlot = newSingleSlot;
+        singleSlot->next = before;
+        singleSlot->capacity = newSize;
+        singleSlot->memory = newBump;
+        void* req_mem = singleSlot->memory;
+        singleSlot->start = size;
+        return req_mem;
+    }
+    void* req_memory = singleSlot->memory + singleSlot->start;
+    singleSlot->start += size;
+    return req_memory;
+}
+
+
+
+__attribute__((destructor, no_reorder)) void freeMemories() {
+    freeArena(&singleSlot);
+    freeArena(&rowPack);
+}
