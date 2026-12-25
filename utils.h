@@ -2,6 +2,7 @@
 #include "memcpy.h"
 #include "basic.h"
 #include <stdio.h>
+#include "mm.h"
 
 #define DEBUG_MODE
 
@@ -10,7 +11,7 @@ __attribute__((noreturn)) void panic(int i);
 static inline __attribute__((hot, aligned(64), always_inline)) char* giveString(const char* string, int startingIndex, int endingIndex) {\
     int size = endingIndex - startingIndex;\
     if (__builtin_expect(size == 0, 0)) return NULL;\
-    char* newString = malloc(size + 1);\
+    char* newString = allocateString(size + 1);\
     if (__builtin_expect(newString == NULL, 0)) {\
         perror("failed to allocate memory!\n");\
         panic(-1);\

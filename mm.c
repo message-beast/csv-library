@@ -2,6 +2,7 @@
 #include "types.h"
 #include <stdlib.h>
 #include "utils.h"
+#include "memcpy.h"
 typedef struct Memory {
     void* memory;
     long start;
@@ -11,6 +12,7 @@ typedef struct Memory {
 
 __attribute__((section(".data"), aligned(64))) Memory* rowPack = NULL;
 __attribute__((section(".data"), aligned(64))) Memory* singleSlot = NULL;
+__attribute__((section(".data"), aligned(64))) Memory* pureString = NULL;
 
 static inline __attribute__((always_inline)) void initializeRowPack() {
     Memory* m = malloc(sizeof(Memory));
@@ -52,9 +54,32 @@ static inline __attribute__((always_inline)) void initializeSingleSlot() {
     singleSlot->next = NULL;
 }
 
+
+static inline __attribute__((always_inline)) void initializePureString() {
+    Memory* m = malloc(sizeof(Memory));
+    if (__builtin_expect(m == NULL, 0)) {
+        perror("failed to allocate space for memory bumper!\n");
+        panic(-1);
+    }
+    pureString = m;
+    int size = __INITIAL_CAPACITY_OF_PURE_STRINGS;
+    char* __mem = malloc(size);
+    if (__builtin_expect(__mem == NULL, 0)) {
+        perror("failed to allocate arena for pureStrings!\n");
+        panic(-1);
+    }
+    pureString->memory = __mem;
+    pureString->capacity = size;
+    pureString->start = 0;
+    pureString->next = NULL;
+}
+
+
+
 __attribute__((constructor, no_reorder)) void initalizeMemory() {
     initializeRowPack();
     initializeSingleSlot();
+    initializePureString();
 }
 
 
@@ -133,7 +158,58 @@ __attribute__((hot, aligned(64), warn_unused_result)) void* allocateSingleSlot(l
 
 
 
+
+
+__attribute__((hot, aligned(64))) char* allocateString(long size) {
+    if (__builtin_expect((size & 0xffffffffffffffff) == 0, 0)) return NULL;
+    if(__builtin_expect((pureString->capacity - pureString->start) < size, 0)) {
+        Memory* newPureString = malloc(sizeof(Memory));
+        if (__builtin_expect(newPureString == NULL, 0)) {
+            perror("failed to allocate memory for another newPureString bump!\n");
+            panic(-1);
+        }
+        long newSize = pureString->capacity;
+        char* newBump = malloc(newSize);
+        if (__builtin_expect(newBump == NULL, 0)) {
+            perror("failed to allocate memory for another pureString bump!\n");
+            freeArena(&pureString);
+            panic(-1);
+        }
+        Memory* before = pureString;
+        pureString = newPureString;
+        pureString->next = before;
+        pureString->capacity = newSize;
+        pureString->memory = newBump;
+        void* req_mem = pureString->memory;
+        pureString->start = size;
+        return req_mem;
+    }
+    void* req_memory = pureString->memory + pureString->start;
+    pureString->start += size;
+    return req_memory;
+}
+
+
+
+__attribute__((aligned(64), hot, warn_unused_result, nonnull_if_nonzero(1, 2))) char* pStrdup(char* buffer, int length) {
+    if (__builtin_expect((length & 0xffffffffffffffff) == 0 || buffer == NULL, 0)) return NULL;
+    char* destString = allocateString(length + 1);
+    if (__builtin_expect(destString == NULL, 0)) return NULL;
+    MEMCPY(destString, buffer, length);
+    destString[length] = '\0';
+    return destString;
+}
+
+
+
+
+
+
+
+
+
 __attribute__((destructor, no_reorder)) void freeMemories() {
     freeArena(&singleSlot);
     freeArena(&rowPack);
+    freeArena(&pureString);
 }

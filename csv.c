@@ -63,6 +63,7 @@ static inline __attribute__((always_inline, hot, aligned(64), const, reproducibl
         char dotc = 0x2e;
         int found = 0;
         for (int j = 0; __builtin_expect(j < 10, 0); ++j) {
+            if (__builtin_expect((i & 9) == 0, 0)) __builtin_prefetch(&numbers[j+10], 0, 3);
             if ((int)comparableChar == numbers[j]) {
                 //isNumber = 1;
                 found = 1;
@@ -96,7 +97,7 @@ static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero
                 data->value.floating = (double)atof(buffer);
                 return data;
             case STRING_TYPE:
-                data->value.string = strdup(buffer);
+                data->value.string = pStrdup(buffer, length);
                 return data;
         }
     }
@@ -117,7 +118,7 @@ static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero
                 data->value.floating = (double)atof(buffer);
                 return data;
             case STRING_TYPE:
-                data->value.string = strdup(buffer);
+                data->value.string = pStrdup((void*)buffer, length);
                 return data;
         }
     }
@@ -198,6 +199,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
             }
             int numberOfindexes = 0;
             for (register int i = 0; i < length; ++i) {
+                if (__builtin_expect((i & 511) == 0, 0)) __builtin_prefetch(&string[i+512], 0, 3);
                 if (__builtin_expect(string[i] == '\\', 0)) {
                     if (__builtin_expect((numberOfindexes ^ escape_capacity) == 0,  0)) {
                         int newSize = escape_capacity * 2;
@@ -218,7 +220,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
                 return NULL;
             }
             if (index[0] == -1 || index[0] < 0) {
-                char* buffer = strdup(string);
+                char* buffer = pStrdup(string, length);
                 if (__builtin_expect(buffer == NULL, 0)) {
                     perror("can not copy buffer!\n");
                     free(index);
@@ -229,10 +231,11 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
             }
             const int newRawBufferSize = length - numberOfindexes;
             const int newBufferSize = newRawBufferSize + 1;
-            char* newBuffer = malloc(newBufferSize);
+            char* newBuffer = allocateString(newBufferSize);
             register unsigned int fsi = 0;
             register unsigned int fdi = 0;
             for (register int i = 0; i < numberOfindexes; ++i) {
+                if (__builtin_expect((i & 63) == 0, 0)) __builtin_prefetch(&string[i+64], 0, 3);
                 int copy_size = index[i] - fsi;
                 if (__builtin_expect((copy_size & 0xffffffff) != 0, 0)) MEMCPY(newBuffer + fdi, string + fsi, copy_size);
                 int length = 2;
@@ -258,6 +261,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
             }
             int numberOfindexes = 0;
             for (register int i = 0; i < length; ++i) {
+                if (__builtin_expect((i & 127) == 0, 0)) __builtin_prefetch(&string[i+128], 0, 3);
                 if (__builtin_expect(string[i] == '"' && (i + 1) < length && string[i + 1] == '"', 0)) {
                     if (__builtin_expect((numberOfindexes ^ escape_capacity) == 0,  0)) {
                         int newSize = escape_capacity * 2;
@@ -279,7 +283,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
                 return NULL;
             }
             if (index[0] == -1 || index[0] < 0) {
-                char* buffer = strdup(string);
+                char* buffer = pStrdup(string, length);
                 if (__builtin_expect(buffer == NULL, 0)) {
                     perror("can not malloc buffer!\n");
                     free(index);
@@ -290,7 +294,7 @@ static inline __attribute__((always_inline, hot, aligned(64), null_terminated_st
             }
             const int newRawBufferSize = length - numberOfindexes;
             const int newBufferSize = newRawBufferSize + 1;
-            char* newBuffer = malloc(newBufferSize);
+            char* newBuffer = allocateString(newBufferSize);
             register unsigned int fsi = 0;
             register unsigned int fdi = 0;
             for (register int i = 0; i < numberOfindexes; ++i) {
@@ -358,6 +362,7 @@ static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* Ex
 static inline __attribute__((always_inline, cold)) void freeSingleRow(Data*** __data, int size) {
     Data** data = *(__data);
     for (register int i = 0; i < size; ++i) {
+        if (__builtin_expect((i & 511) == 0, 0)) __builtin_prefetch(&data[i+512], 0, 3);
         switch(data[i]->data_type) {
             case STRING_TYPE:
                 free(data[i]->value.string);
@@ -407,6 +412,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
     goto custom_parser;
     custom_parser:
         for (register int i = 0; i < fileSize; ++i) {
+            if (__builtin_expect((i & 511) == 0, 0)) __builtin_prefetch(&data[i+512], 0, 3);
             char realSeparator = data[i + 1];
             switch(state) {
                 case FIND_HEADERS:
@@ -420,7 +426,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             goto cleanupAndPanic;
                         }
                         char* headerCopy = formatString(header, i - lastIndex, standardCsv);
-                        free(header);
+                        //free(header);
                         if (__builtin_expect(headerCopy == NULL, 0)) {
                             perror("can not allocate memory for header string!\n");
                             goto cleanupAndPanic;
@@ -446,7 +452,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             goto cleanupAndPanic;
                         }
                         char* headerCopy = formatString(header, i - 1 - lastIndex, standardCsv);
-                        free(header);
+                        //free(header);
                         if (__builtin_expect(headerCopy == NULL, 0)) {
                             perror("can not allocate memory for header string!\n");
                             goto cleanupAndPanic;
@@ -481,7 +487,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                     } else if (__builtin_expect(data[i] == delimeter && (i + 1) < fileSize && realSeparator == separator && realSeparator != '"' && realSeparator != '\\' && foundDelimeter != 0, 0)) {
                         char* valueBuffer = giveString(data, lastIndex, i);
                         Data* value = getFormatedData(valueBuffer, i - lastIndex, standardCsv);
-                        free(valueBuffer);
+                        //free(valueBuffer);
                         if (__builtin_expect(value == NULL, 0)) {
                             perror("malloc failed for data!\n");
                             goto cleanupAndPanic;
@@ -497,7 +503,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         long delimeterEnd = i - 1;
                         char* valueBuffer = giveString(data, lastIndex, delimeterEnd);
                         Data* value = getFormatedData(valueBuffer, delimeterEnd - lastIndex, standardCsv);
-                        free(valueBuffer);
+                        //free(valueBuffer);
                         if (__builtin_expect(value == NULL, 0)) {
                             perror("malloc failed for data!\n");
                             freeSingleRow(&singleRow, foundHeaders);
@@ -540,7 +546,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                     } else if (__builtin_expect(data[i] == delimeter && realSeparator == separator && realSeparator != '"' && realSeparator != '\\' && foundDelimeter != 0, 0)) {
                         char* valueBuffer = giveString(data, lastIndex, i);
                         Data* value = ExtractFormatedData(valueBuffer, i - lastIndex, df->data_types[foundHeaders], standardCsv);
-                        free(valueBuffer);
+                        //free(valueBuffer);
                         if (__builtin_expect(value == NULL, 0)) {
                             perror("malloc failed for data!\n");
                             goto cleanupAndPanic;
@@ -556,7 +562,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         long delimeterEnd = i - 1;
                         char* valueBuffer = giveString(data, lastIndex, delimeterEnd);
                         Data* value = ExtractFormatedData(valueBuffer, delimeterEnd - lastIndex, df->data_types[foundHeaders], standardCsv);
-                        free(valueBuffer);
+                        //free(valueBuffer);
                         if (__builtin_expect(value == NULL, 0)) {
                             perror("malloc failed for data!\n");
                             freeSingleRow(&singleRow, foundHeaders);
@@ -596,6 +602,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
         goto healthy_exit;
     default_parser:
         for (register int i = 0; i < fileSize; ++i) {
+            if (__builtin_expect((i & 511) == 0, 0)) __builtin_prefetch(&data[i+512], 0, 3);
             switch(state) {
                 case FIND_HEADERS:
 
@@ -667,7 +674,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                     goto cleanupAndPanic;
                                 }
                                 char* headerCopy = formatString(header, i - lastIndex, standardCsv);
-                                free(header);
+                                //free(header);
                                 if (__builtin_expect(headerCopy == NULL, 0)) {
                                     perror("can not allocate memory for header string!\n");
                                     goto cleanupAndPanic;
@@ -695,7 +702,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                     goto cleanupAndPanic;
                                 }
                                 char* headerCopy = formatString(header, i - 1 - lastIndex, standardCsv);
-                                free(header);
+                                //free(header);
                                 if (__builtin_expect(headerCopy == NULL, 0)) {
                                     perror("can not allocate memory for header string!\n");
                                     goto cleanupAndPanic;
@@ -747,7 +754,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         if (__builtin_expect(data[i] == separator, 0)) {
                             char* valueBuffer = giveString(data, lastIndex, i);
                             Data* value = getData(valueBuffer, i - lastIndex);
-                            free(valueBuffer);
+                            //free(valueBuffer);
                             if (__builtin_expect(value == NULL, 0)) {
                                 perror("malloc failed for data!\n");
                                 goto cleanupAndPanic;
@@ -763,7 +770,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         } else if (__builtin_expect(data[i] == '\n', 0)) {
                             char* valueBuffer = giveString(data, lastIndex, i);
                             Data* value = getData(valueBuffer, i - lastIndex);
-                            free(valueBuffer);
+                            //free(valueBuffer);
                             if (__builtin_expect(value == NULL, 0)) {
                                 perror("malloc failed for data!\n");
                                 goto cleanupAndPanic;
@@ -802,7 +809,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                         if (__builtin_expect(data[i] == '"' && (i + 1) < fileSize && data[i + 1] == separator && data[i + 1] != '"' && data[i + 1] != '\n' && foundQuote != 0, 0)) {
                             char* valueBuffer = giveString(data, lastIndex, i);
                             Data* value = getFormatedData(valueBuffer, i - lastIndex, standardCsv);
-                            free(valueBuffer);
+                            //free(valueBuffer);
                             if (__builtin_expect(value == NULL, 0)) {
                                 perror("malloc failed for data!\n");
                                 goto cleanupAndPanic;
@@ -820,7 +827,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             long delimeterEnd = i - 1;
                             char* valueBuffer = giveString(data, lastIndex, delimeterEnd);
                             Data* value = getFormatedData(valueBuffer, delimeterEnd - lastIndex, standardCsv);
-                            free(valueBuffer);
+                            //free(valueBuffer);
                             if (__builtin_expect(value == NULL, 0)) {
                                 perror("malloc failed for data!\n");
                                 freeSingleRow(&singleRow, foundHeaders);
@@ -879,7 +886,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             if (__builtin_expect(data[i] == separator, 0)) {
                                 char* valueBuffer = giveString(data, lastIndex, i);
                                 Data* value = ExtractData(valueBuffer, i - lastIndex, df->data_types[foundHeaders]);
-                                free(valueBuffer);
+                                //free(valueBuffer);
                                 if (__builtin_expect(value == NULL, 0)) {
                                     perror("malloc failed for data!\n");
                                     goto cleanupAndPanic;
@@ -896,7 +903,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 df->numberOfRows = rowCount;
                                 char* valueBuffer = giveString(data, lastIndex, i);
                                 Data* value = ExtractData(valueBuffer, i - lastIndex, df->data_types[foundHeaders]);
-                                free(valueBuffer);
+                                //free(valueBuffer);
                                 if (__builtin_expect(value == NULL, 0)) {
                                     perror("malloc failed for data!\n");
                                     goto cleanupAndPanic;
@@ -938,7 +945,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                             if (__builtin_expect(data[i] == '"' && (i + 1) < fileSize && data[i + 1] == separator && data[i + 1] != '"' && data[i + 1] != '\n' && foundQuote != 0, 0)) {
                                 char* valueBuffer = giveString(data, lastIndex, i);
                                 Data* value = ExtractFormatedData(valueBuffer, i - lastIndex, df->data_types[foundHeaders], standardCsv);
-                                free(valueBuffer);
+                                //free(valueBuffer);
                                 if (__builtin_expect(value == NULL, 0)) {
                                     perror("malloc failed for data!\n");
                                     goto cleanupAndPanic;
@@ -956,7 +963,7 @@ __attribute__((hot, nonnull(1))) DF* parseCsv(const char* pathName, char separat
                                 long delimeterEnd = i - 1;
                                 char* valueBuffer = giveString(data, lastIndex, delimeterEnd);
                                 Data* value = ExtractFormatedData(valueBuffer, delimeterEnd - lastIndex, df->data_types[foundHeaders], standardCsv);
-                                free(valueBuffer);
+                                //free(valueBuffer);
                                 if (__builtin_expect(value == NULL, 0)) {
                                     perror("malloc failed for data!\n");
                                     freeSingleRow(&singleRow, foundHeaders);
