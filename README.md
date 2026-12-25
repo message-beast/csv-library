@@ -15,4 +15,4 @@ in short, this parser is very powerfull and fast and also memory optimized and a
 
 ### sample speed test
 
-<img src="images/sc2.png" width="90%" height="auto" >
+<img src="images/sc2.png" width="70%" height="auto" >
