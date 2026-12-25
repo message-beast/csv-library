@@ -52,19 +52,6 @@ void __attribute__((noreturn)) panic(int i) {
 __attribute__((hot, aligned(64))) void freeDf(DF** __df) {
     DF* df = *(__df);
     if (__builtin_expect(df != NULL, 1)) {
-        for (register int i = 0; i < df->numberOfRows; ++i) {
-            //for (register int j = 0; j < df->numberOfHeaders; ++j) {
-                //Data* d = df->rows[i][j];
-                //if (!d->is_null && d->data_type == STRING_TYPE) {
-                    //free(d->value.string);
-                    //}
-                //free(d);
-                //}
-            //free(df->rows[i]);
-        }
-        for (register int i = 0; i < df->numberOfHeaders; ++i) {
-            //free(df->headers[i]);
-        }
         free(df->headers);
         free(df->data_types);
         free(df->rows);

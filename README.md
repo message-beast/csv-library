@@ -9,5 +9,10 @@ this parser is row focused. it is not designed to teach ml or to use avx extensi
 
 in short, this parser is very powerfull and fast and also memory optimized and also has no memory leaks.
 
-
+### sample csv parsing
 <img src="images/sc.png" width="90%" height="auto" >
+
+
+### sample speed test
+
+<img src="images/sc2.png" width="90%" height="auto" >
