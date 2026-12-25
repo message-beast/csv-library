@@ -58,7 +58,9 @@ __attribute__((hot, aligned(64))) void freeDf(DF** __df) {
                 if (!d->is_null && d->data_type == STRING_TYPE) {
                     free(d->value.string);
                 }
+                //free(d);
             }
+            //free(df->rows[i]);
         }
         for (register int i = 0; i < df->numberOfHeaders; ++i) {
             free(df->headers[i]);

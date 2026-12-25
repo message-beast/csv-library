@@ -19,13 +19,14 @@ static inline __attribute__((always_inline)) void initializeRowPack() {
         panic(-1);
     }
     rowPack = m;
-    Data** __mem = malloc(sizeof(Data*) * __INITIAL_CAPACITY_OF_ROWS);
+    long size = sizeof(Data*) * __INITIAL_CAPACITY_OF_ROWS;
+    Data** __mem = malloc(size);
     if (__builtin_expect(__mem == NULL, 0)) {
         perror("failed to allocate the bump arena for row pack!\n");
         panic(-1);
     }
     rowPack->memory = __mem;
-    rowPack->capacity = __INITIAL_CAPACITY_OF_ROWS;
+    rowPack->capacity = size;
     rowPack->start = 0;
     rowPack->next = 0;
 }
@@ -39,13 +40,14 @@ static inline __attribute__((always_inline)) void initializeSingleSlot() {
     }
     singleSlot = m;
     int size = (__INITIAL_CAPACITY_OF_ROWS * INITIAL_CAPACITY_OF_HEADERS);
-    Data* __mem = malloc(sizeof(Data) * size);
+    long size_bytes = sizeof(Data) * size;
+    Data* __mem = malloc(size_bytes);
     if (__builtin_expect(__mem == NULL, 0)) {
         perror("failed to allocate arena for single slots!\n");
         panic(-1);
     }
     singleSlot->memory = __mem;
-    singleSlot->capacity = size;
+    singleSlot->capacity = size_bytes;
     singleSlot->start = 0;
     singleSlot->next = NULL;
 }
@@ -76,7 +78,7 @@ __attribute__((hot, aligned(64), warn_unused_result)) void* allocateRowPack(long
             panic(-1);
         }
         long newSize = rowPack->capacity;
-        Data** newBump = malloc(sizeof(Data*) * newSize);
+        Data** newBump = malloc(newSize);
         if (__builtin_expect(newBump == NULL, 0)) {
             perror("failed to allocate memory for another slot bump!\n");
             freeArena(&rowPack);
@@ -109,7 +111,7 @@ __attribute__((hot, aligned(64), warn_unused_result)) void* allocateSingleSlot(l
             panic(-1);
         }
         long newSize = singleSlot->capacity;
-        Data** newBump = malloc(sizeof(Data) * newSize);
+        Data** newBump = malloc(newSize);
         if (__builtin_expect(newBump == NULL, 0)) {
             perror("failed to allocate memory for another slot bump!\n");
             freeArena(&singleSlot);
