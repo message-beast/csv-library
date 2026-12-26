@@ -12,7 +12,7 @@
 #include <string.h>
 #include "types.h"
 #include "mm.h"
-
+#include "atof.h"
 
 
 
@@ -94,7 +94,7 @@ static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero
     if(!(data->is_null)) {
         switch(data->data_type) {
             case FLOATING_TYPE:
-                data->value.floating = (double)atof(buffer);
+                data->value.floating = (double)ATOF(buffer, length);
                 return data;
             case STRING_TYPE:
                 data->value.string = pStrdup(buffer, length);
@@ -115,7 +115,7 @@ static inline __attribute__((always_inline, hot, aligned(64), nonnull_if_nonzero
     if (__builtin_expect(!(data->is_null), 1)) {
         switch(type) {
             case FLOATING_TYPE:
-                data->value.floating = (double)atof(buffer);
+                data->value.floating = (double)ATOF((void*)buffer, length);
                 return data;
             case STRING_TYPE:
                 data->value.string = pStrdup((void*)buffer, length);
@@ -324,7 +324,7 @@ static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* ge
     if(__builtin_expect(!(data->is_null), 1)) {
         switch(data_type) {
             case FLOATING_TYPE:
-                data->value.floating = (double)atof(buffer);
+                data->value.floating = (double)ATOF(buffer, length);
                 return data;
             case STRING_TYPE:
                 char* formatedString = formatString(buffer, length, standardCsv);
@@ -346,7 +346,7 @@ static inline __attribute__((always_inline, hot, aligned(64), flatten)) Data* Ex
     if (__builtin_expect(!(data->is_null), 1)) {
         switch(type) {
             case FLOATING_TYPE:
-                data->value.floating = (double)atof(buffer);
+                data->value.floating = (double)ATOF(buffer, length);
                 return data;
             case STRING_TYPE:
                 char* formatedString = formatString(buffer, length, standardCsv);
