@@ -1,5 +1,5 @@
 #include <stdio.h>
-double getFloat(long befoe_float, long after_float, long frac_length);
+double getDouble(long befoe_float, long after_float, long frac_length);
 
 
 static inline __attribute__((always_inline, hot, aligned(64))) int getNumber(char c) {
@@ -31,6 +31,6 @@ __attribute__((hot, aligned(64), const, leaf, reproducible)) double Atof(char* s
             }
         } else ++foundPoint;
     }
-    double my_double = getFloat(before_point, after_point, frac_digit);
+    double my_double = getDouble(before_point, after_point, frac_digit);
     return my_double;
 }

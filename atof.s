@@ -1,9 +1,9 @@
 //rdi before_floating_point
 //rsi after floating point
 //rdx frac_number
-.global getFloat
+.global getDouble
 .intel_syntax noprefix
-getFloat:
+getDouble:
     mov rcx, rdi
     mov rdi, rdx
     mov r9, rdx
