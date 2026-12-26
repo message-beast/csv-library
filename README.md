@@ -16,3 +16,8 @@ in short, this parser is very powerfull and fast and also memory optimized and a
 ### sample speed test
 
 <img src="images/sc2.png" width="70%" height="auto" >
+
+
+### Requirements
+1. Linux kernel
+2. gcc and gas assembler
